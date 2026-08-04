@@ -63,9 +63,12 @@ func (out *DubboOutputBinding) Invoke(ctx context.Context, req *bindings.InvokeR
 	dubboCtx := newDubboContext(req.Metadata)
 	dubboCtxKey := dubboCtx.String()
 
-	out.cacheLock.RLock()
-	if cachedDubboCtx, ok = out.ctxCache[dubboCtxKey]; !ok {
-		out.cacheLock.RUnlock()
+	func() {
+		out.cacheLock.RLock()
+		defer out.cacheLock.RUnlock()
+		cachedDubboCtx, ok = out.ctxCache[dubboCtxKey]
+	}()
+	if !ok {
 		out.cacheLock.Lock()
 		// double check
 		if cachedDubboCtx, ok = out.ctxCache[dubboCtxKey]; !ok {
@@ -78,8 +81,6 @@ func (out *DubboOutputBinding) Invoke(ctx context.Context, req *bindings.InvokeR
 			cachedDubboCtx = dubboCtx
 		}
 		out.cacheLock.Unlock()
-	} else {
-		out.cacheLock.RUnlock()
 	}
 
 	rsp, err := cachedDubboCtx.Invoke(ctx, req.Data)
