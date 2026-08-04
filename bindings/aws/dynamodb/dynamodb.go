@@ -84,7 +84,7 @@ func (d *DynamoDB) Operations() []bindings.OperationKind {
 }
 
 func (d *DynamoDB) Invoke(ctx context.Context, req *bindings.InvokeRequest) (*bindings.InvokeResponse, error) {
-	var obj interface{}
+	var obj map[string]interface{}
 	err := json.Unmarshal(req.Data, &obj)
 	if err != nil {
 		return nil, err
