@@ -180,6 +180,7 @@ func (s *AWSS3) Init(ctx context.Context, metadata bindings.Metadata) error {
 		customTransport.TLSClientConfig = &tls.Config{
 			//nolint:gosec
 			InsecureSkipVerify: true,
+			MinVersion:         tls.VersionTLS13,
 		}
 		client := &http.Client{Transport: customTransport}
 		awsCfg, err = awsCommon.NewConfig(ctx, configOpts, awsCommon.WithHTTPClient(client))
