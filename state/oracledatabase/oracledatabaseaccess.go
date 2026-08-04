@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -669,6 +670,9 @@ func (o *oracleDatabaseAccess) Close() error {
 
 func (o *oracleDatabaseAccess) ensureStateTable(stateTableName string) error {
 	// TODO: This is not atomic and can lead to race conditions if multiple sidecars are starting up at the same time
+	if err := validateTableName(stateTableName); err != nil {
+		return err
+	}
 	exists, err := tableExists(o.db, stateTableName)
 	if err != nil {
 		return err
@@ -692,8 +696,26 @@ func (o *oracleDatabaseAccess) ensureStateTable(stateTableName string) error {
 	return nil
 }
 
+// safeTableNameRe restricts table names to valid Oracle SQL identifiers
+// (letter-start, alphanumeric + underscore only) so they can be safely
+// interpolated into DDL/DQL statements where bind parameters are not supported.
+var safeTableNameRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
+
+// validateTableName returns an error when tableName contains characters that
+// could be used for SQL injection. Table identifiers cannot be passed as bind
+// parameters, so allowlist validation is the required mitigation.
+func validateTableName(tableName string) error {
+	if !safeTableNameRe.MatchString(tableName) {
+		return fmt.Errorf("invalid table name %q: must start with a letter and contain only letters, digits, or underscores", tableName)
+	}
+	return nil
+}
+
 func tableExists(db *sql.DB, tableName string) (bool, error) {
-	//nolint:gosec
+	if err := validateTableName(tableName); err != nil {
+		return false, err
+	}
+	//nolint:gosec // table name validated against allowlist pattern above; bind parameters are not supported for identifiers
 	query := fmt.Sprintf("SELECT 1 FROM %s WHERE ROWNUM = 1", tableName)
 
 	var dummy int
