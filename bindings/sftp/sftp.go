@@ -50,10 +50,9 @@ type sftpMetadata struct {
 	Password              string `json:"password"`
 	PrivateKey            []byte `json:"privateKey"`
 	PrivateKeyPassphrase  []byte `json:"privateKeyPassphrase"`
-	HostPublicKey         []byte `json:"hostPublicKey"`
-	KnownHostsFile        string `json:"knownHostsFile"`
-	InsecureIgnoreHostKey bool   `json:"insecureIgnoreHostKey"`
-	SequentialMode        bool   `json:"sequentialMode"`
+	HostPublicKey        []byte `json:"hostPublicKey"`
+	KnownHostsFile       string `json:"knownHostsFile"`
+	SequentialMode       bool   `json:"sequentialMode"`
 }
 
 type createResponse struct {
@@ -78,10 +77,7 @@ func (sftp *Sftp) Init(_ context.Context, metadata bindings.Metadata) error {
 	var auth []ssh.AuthMethod
 	var hostKeyCallback ssh.HostKeyCallback
 
-	if m.InsecureIgnoreHostKey {
-		//nolint:gosec
-		hostKeyCallback = ssh.InsecureIgnoreHostKey()
-	} else if len(m.KnownHostsFile) > 0 {
+	if len(m.KnownHostsFile) > 0 {
 		hostKeyCallback, err = knownhosts.New(m.KnownHostsFile)
 		if err != nil {
 			return fmt.Errorf("sftp binding error: read known host file error: %w", err)
