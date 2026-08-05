@@ -44,7 +44,7 @@ const (
 	arcIMDSEndpoint  = "IMDS_ENDPOINT"
 	identityEndpoint = "IDENTITY_ENDPOINT"
 	msiEndpoint      = "MSI_ENDPOINT"
-	imdsEndpoint     = "http://169.254.169.254/metadata/identity/oauth2/token"
+	imdsEndpoint     = "https://169.254.169.254/metadata/identity/oauth2/token"
 )
 
 // timeoutWrapper prevents a potentially very long timeout when managed identity or CLI credential aren't available
