@@ -388,7 +388,10 @@ func (a *sqliteDBAccess) doSet(parentCtx context.Context, db querier, req *state
 		}
 
 	default:
-		stmt := `UPDATE ` + a.metadata.TableName + ` SET
+		// TableName is validated via ValidIdentifier (only [a-zA-Z0-9_] allowed) at metadata init time.
+		// expiration is either the literal "NULL" or a DATETIME expression built from a strconv.Itoa integer — neither is user-controlled.
+		stmt := `UPDATE ` + a.metadata.TableName + ` SET` + //nolint:gosec
+			`
 				value = ?,
 				etag = ?,
 				is_binary = ?,
