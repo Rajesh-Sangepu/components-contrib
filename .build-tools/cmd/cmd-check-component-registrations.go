@@ -16,6 +16,7 @@ package cmd
 import (
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -310,14 +311,19 @@ func findComponentsInBothRepos(componentType string, ignoreContribComponents []s
 	// Find all registered components in dapr/dapr
 	var registeredOutput []byte
 	if componentType != "bindings" {
-		var searchPattern string
+		var globPattern string
 		// bc middleware components are nested under a specific http dir, we must handle this case.
 		if componentType == "middleware" {
-			searchPattern = "../dapr/cmd/daprd/components/middleware_http_*.go"
+			globPattern = "../dapr/cmd/daprd/components/middleware_http_*.go"
 		} else {
-			searchPattern = fmt.Sprintf("../dapr/cmd/daprd/components/%s_*.go", componentType)
+			globPattern = fmt.Sprintf("../dapr/cmd/daprd/components/%s_*.go", componentType)
 		}
-		registeredCmd := exec.Command("sh", "-c", fmt.Sprintf(`grep -r "RegisterComponent" %s`, searchPattern))
+		matchedFiles, globErr := filepath.Glob(globPattern)
+		if globErr != nil || len(matchedFiles) == 0 {
+			return nil, nil, fmt.Errorf("could not find component files matching pattern %q: %v", globPattern, globErr)
+		}
+		registeredArgs := append([]string{"-r", "RegisterComponent"}, matchedFiles...)
+		registeredCmd := exec.Command("grep", registeredArgs...)
 		registeredOutput, err = registeredCmd.Output()
 		if err != nil {
 			return nil, nil, fmt.Errorf("could not find all registered components in dapr/dapr: %v", err)
@@ -325,7 +331,13 @@ func findComponentsInBothRepos(componentType string, ignoreContribComponents []s
 	} else {
 		// For bindings, capture both RegisterInputBinding and RegisterOutputBinding.
 		// Also include files that are disabled but still present for registration (bindings_kitex.go_disabled)
-		registeredCmd := exec.Command("sh", "-c", fmt.Sprintf(`grep -r "RegisterInputBinding\|RegisterOutputBinding" ../dapr/cmd/daprd/components/%s_*.go*`, componentType))
+		globPattern := fmt.Sprintf("../dapr/cmd/daprd/components/%s_*.go*", componentType)
+		matchedFiles, globErr := filepath.Glob(globPattern)
+		if globErr != nil || len(matchedFiles) == 0 {
+			return nil, nil, fmt.Errorf("could not find component files matching pattern %q: %v", globPattern, globErr)
+		}
+		registeredArgs := append([]string{"-r", "-e", "RegisterInputBinding", "-e", "RegisterOutputBinding"}, matchedFiles...)
+		registeredCmd := exec.Command("grep", registeredArgs...)
 		registeredOutput, err = registeredCmd.Output()
 		if err != nil {
 			return nil, nil, fmt.Errorf("could not find all registered components in dapr/dapr: %v", err)
